@@ -29,6 +29,7 @@ dependencies {
     implementation("io.sentry:sentry-spring-boot-4:8.58.0")
     implementation("io.sentry:sentry-logback:8.58.0")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
+    implementation("org.springframework.boot:spring-boot-starter-data-redis")
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-webmvc")

@@ -3,10 +3,23 @@ spring:
     name: gamelog
   profiles:
     active: local
+  data:
+    redis:
+      connect-timeout: 300ms
+      timeout: 300ms
+      repositories:
+        enabled: false
   servlet:
     multipart:
       max-file-size: 5MB
       max-request-size: 5MB
+game:
+  count-cache:
+    enabled: false
+management:
+  health:
+    redis:
+      enabled: false
 recommendation:
   publication:
     ready-only: ${RECOMMENDATION_READY_ONLY_ENABLED:false}
@@ -53,11 +66,17 @@ sentry:
     minimum-event-level: error
 
 ---
-# ===== 로컬 개발 (Docker MySQL) =====
+# ===== 로컬 개발 (Docker MySQL, Redis) =====
+game:
+  count-cache:
+    enabled: ${GAME_COUNT_CACHE_ENABLED:${GAME_PAGE_CACHE_ENABLED:true}}
 spring:
   config:
     activate:
       on-profile: local
+  data:
+    redis:
+      port: 16379
   datasource:
     url: jdbc:mysql://localhost:3306/gamelog_retry?serverTimezone=UTC&characterEncoding=UTF-8
     username: ${DB_USERNAME:gamelog}
@@ -100,6 +119,9 @@ spring:
 
 ---
 # ===== 배포 (Railway) =====
+game:
+  count-cache:
+    enabled: ${GAME_COUNT_CACHE_ENABLED:${GAME_PAGE_CACHE_ENABLED:false}}
 spring:
   config:
     activate:

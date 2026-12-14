@@ -23,6 +23,7 @@ class GameFilteredQueryRepository(
         minDate: LocalDate?,
         maxDate: LocalDate?,
         pageable: Pageable,
+        cachedCount: Long? = null,
     ): Page<Game> {
         val parameters = linkedMapOf<String, Any?>()
         parameters["minDate"] = minDate
@@ -89,6 +90,7 @@ class GameFilteredQueryRepository(
         val content = contentQuery.resultList.map { it as Game }
         // COUNT는 같은 필터를 사용하되 정렬용 사용자 통계는 계산하지 않습니다.
         return PageableExecutionUtils.getPage(content, pageable) {
+            if (cachedCount != null) return@getPage cachedCount
             val countQuery =
                 entityManager.createNativeQuery(
                     "SELECT " + hint + "COUNT(*) FROM games g " + where

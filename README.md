@@ -234,14 +234,18 @@ Next.js App Router와 React Context를 사용하며, 화면 스타일은 CSS Mod
 
 이하 명령은 **저장소 루트에서 시작하는 Windows PowerShell 기준**입니다. macOS/Linux에서는 환경변수 설정에 `export`를 사용하고, `./gradlew.bat` 대신 `./gradlew`를 실행하세요.
 
-### 2. MySQL 실행
+### 2. MySQL과 Redis 실행
 
 ```powershell
-docker compose up -d mysql
+docker compose up -d mysql redis
 docker compose ps
 ```
 
 MySQL이 `healthy` 상태가 된 후 백엔드를 실행합니다. 로컬 기본 접속은 `localhost:3306`, 데이터베이스는 `gamelog`이며 계정 설정은 [docker-compose.yml](docker-compose.yml)에서 확인할 수 있습니다. 현재 `local` 프로파일의 기본 DB 이름은 `gamelog_retry`이므로, Compose가 생성하는 `gamelog`에 연결하려면 아래 실행 예처럼 데이터소스 URL을 지정하세요. 데이터는 `mysql-data` 볼륨에 보관됩니다.
+
+게임 목록은 매 요청마다 MySQL에서 조회합니다. 검색어가 없거나 공백뿐이고 장르·플랫폼 필터가 모두 비어 있으면, Redis에 전체 게임 수(`COUNT`)를 10분간 저장합니다. 페이지 번호, 크기, 정렬이 달라도 같은 값을 사용하고, 한국 시간 자정부터는 새 날짜의 키를 사용합니다. 게임 추가·삭제에 따른 전체 건수 변경은 최대 10분 뒤 반영될 수 있습니다. 검색어나 필터가 있는 요청과 Redis 장애 시에는 DB에서 전체 건수를 조회합니다.
+
+로컬에서는 개수 캐시가 기본으로 켜지며 `localhost:16379`에 연결합니다. 캐시를 끄려면 백엔드 실행 시 `GAME_COUNT_CACHE_ENABLED=false`를 설정하세요. 새 환경변수를 지정하지 않으면 로컬과 운영에서 기존 `GAME_PAGE_CACHE_ENABLED` 설정을 따릅니다.
 
 ### 3. 백엔드 환경변수 설정 및 실행
 
@@ -413,6 +417,8 @@ k6로 부하를 주고, Actuator가 공개한 서버 지표와 k6 결과를 Prom
 
 `prod`는 Railway MySQL 환경변수(`MYSQLHOST`, `MYSQLPORT`, `MYSQLDATABASE`, `MYSQLUSER`, `MYSQLPASSWORD`)를 사용합니다. `JWT_SECRET`, `CORS_ALLOWED_ORIGINS`와 외부 API 환경변수도 설정해야 합니다.
 
+운영에서 게임 목록의 개수 캐시를 켜려면 백엔드 환경변수에 `SPRING_DATA_REDIS_URL`을 Redis의 내부 연결 URL로 지정하고 `GAME_COUNT_CACHE_ENABLED=true`를 설정하세요. 운영·테스트에서는 기본으로 꺼져 있습니다.
+
 운영 DB는 `ddl-auto: validate`와 SQL 초기화 비활성화 설정을 사용하므로 실행 전에 스키마를 준비해야 합니다. 3차의 리뷰 버전, 알림·댓글·자유게시판, 추천 실행 이력·변경 추적 및 검색 인덱스는 [docs/sql](docs/sql)과 [monitoring](monitoring)의 SQL을 확인해 기존 스키마와 적용 이력에 맞춰 준비합니다. 운영 Refresh Token 쿠키에는 `Secure`와 `SameSite=Lax`가 적용됩니다.
 
 ---
@@ -447,7 +453,7 @@ NBE12-14-2-3355/
 │   │   ├── features/          # 인증·프로필·리뷰·추천 API 및 상태
 │   │   └── lib/               # API 유틸리티 및 프록시 공통 처리
 │   └── package.json
-└── docker-compose.yml         # 로컬 MySQL
+└── docker-compose.yml         # 로컬 MySQL과 Redis
 ```
 
 <!-- 공개 전 추가할 자료: 주요 화면 캡처 -->
