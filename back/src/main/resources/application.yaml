@@ -78,6 +78,8 @@ spring:
     redis:
       port: 16379
   datasource:
+    hikari:
+      maximum-pool-size: 10
     url: jdbc:mysql://localhost:3306/gamelog_retry?serverTimezone=UTC&characterEncoding=UTF-8
     username: ${DB_USERNAME:gamelog}
     password: ${DB_PASSWORD:gamelog1234}
