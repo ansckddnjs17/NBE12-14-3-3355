@@ -25,6 +25,10 @@ class GameService(
     transactionManager: PlatformTransactionManager,
 ) {
     private val readOnly = TransactionTemplate(transactionManager).apply { isReadOnly = true }
+    private val countRead = TransactionTemplate(transactionManager).apply {
+        isReadOnly = true
+        timeout = 3
+    }
 
     fun getGamesPage(request: GameSearchRequest): Page<GameListResponse> {
         val today = LocalDate.now(CATALOG_ZONE)
@@ -33,18 +37,20 @@ class GameService(
             if (keyword == null || keyword.javaIsBlank()) null
             else toContainsPattern(keyword.strip())
 
-        // Redis 입출력은 DB 트랜잭션 밖에서 수행한다.
-        fun load(cachedCount: Long?): Page<GameListResponse> =
-            checkNotNull(readOnly.execute {
-                queryPage(request, keywordPattern, today.plusDays(1), cachedCount)
-            })
+        val maxDate = today.plusDays(1)
+        // 건수만 공유한다. Redis 입출력과 다른 요청의 결과 대기는 DB 트랜잭션 밖에서 한다.
+        val cachedCount =
+            if (countCache != null && keywordPattern == null && !request.hasFilters() &&
+                !TransactionSynchronizationManager.isActualTransactionActive()
+            ) {
+                countCache.getOrLoad(today) {
+                    checkNotNull(countRead.execute {
+                        gameRepository.countDefaultSearch(null, MIN_RELEASE_DATE, maxDate)
+                    })
+                }
+            } else null
 
-        // 정렬은 전체 건수를 바꾸지 않는다. 외부 트랜잭션의 미커밋 데이터는 공유하지 않는다.
-        val unfiltered = keywordPattern == null && !request.hasFilters()
-        if (countCache == null || !unfiltered || TransactionSynchronizationManager.isActualTransactionActive()) {
-            return load(null)
-        }
-        return countCache.loadPage(today, ::load)
+        return checkNotNull(readOnly.execute { queryPage(request, keywordPattern, maxDate, cachedCount) })
     }
 
     private fun GameSearchRequest.hasFilters() = !genreIds.isNullOrEmpty() || !platformIds.isNullOrEmpty()
